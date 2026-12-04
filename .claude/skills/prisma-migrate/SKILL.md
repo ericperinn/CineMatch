@@ -14,12 +14,15 @@ Migrations in CineMatch live in `packages/database/prisma/migrations/`. The sche
 When the schema changes and you need a migration file:
 
 ```bash
-# Run from monorepo root via docker compose (preferred in dev):
-docker compose exec api npx prisma migrate dev --name <migration-name> --schema /app/packages/database/prisma/schema.prisma
-
-# Or locally (requires DATABASE_URL set in .env):
-cd packages/database && npx prisma migrate dev --name <migration-name>
+# Always through the wrapper (requires DATABASE_URL pointing at the dev DB):
+npm run --workspace=@cinematch/database prisma:migrate:dev -- --name <migration-name>
 ```
+
+Never call `prisma migrate dev` directly. Prisma can't describe the HNSW index in
+`schema.prisma`, so every migration it generates includes
+`DROP INDEX "movies_embedding_hnsw_idx"`. The wrapper (`packages/database/scripts/migrate-dev.js`)
+generates with `--create-only`, strips that drop (deleting the migration if nothing else is left),
+then runs `migrate deploy` and `generate`.
 
 **Migration naming rules:**
 - Lowercase, words separated by underscores.
@@ -75,22 +78,17 @@ Work through these in order:
    ```
    All migrations should show ✔. If any show ⚠, investigate before proceeding.
 
-## pgvector index (manual — Prisma can't manage these yet)
+## pgvector index (raw SQL — Prisma can't manage these yet)
 
-After the initial migration creates the `movies` table, run the HNSW index manually:
+The HNSW index lives in its own migration, `20260527000000_add_movie_embedding_hnsw_index`
+(`movies_embedding_hnsw_idx`, cosine ops, m=16, ef_construction=64). `migrate deploy` creates it.
+If a new raw-SQL index is added, register its name in `MANAGED_INDEXES` inside the wrapper script.
+
+Check it exists:
 
 ```sql
--- Connect to the DB
-docker compose exec postgres psql -U cinematch -d cinematch
-
--- Create HNSW index for cosine similarity (run once, after movies table exists)
-CREATE INDEX CONCURRENTLY movie_embedding_hnsw_idx
-  ON movies
-  USING hnsw (embedding vector_cosine_ops)
-  WITH (m = 16, ef_construction = 64);
+SELECT indexname FROM pg_indexes WHERE indexname = 'movies_embedding_hnsw_idx';
 ```
-
-`CONCURRENTLY` builds the index without locking the table. Omit it if the table is empty.
 
 ## Seeding after migration
 
