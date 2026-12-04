@@ -5,7 +5,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -17,6 +16,9 @@ import { theme } from '@/constants/theme';
 import { extractApiError, useLoginMutation } from '@/services/queries/auth.queries';
 import { tap, warn } from '@/lib/feedback';
 
+// Created by packages/database/prisma/seed.js.
+const DEMO_ACCOUNT = { email: 'demo1@cinematch.dev', password: 'cinematch-demo' };
+
 export default function LoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -26,6 +28,13 @@ export default function LoginScreen() {
   const { mutate: login, isPending } = useLoginMutation();
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !isPending;
+
+  const fillDemoCredentials = () => {
+    tap();
+    setError(null);
+    setEmail(DEMO_ACCOUNT.email);
+    setPassword(DEMO_ACCOUNT.password);
+  };
 
   const handleLogin = () => {
     if (!canSubmit) return;
@@ -64,11 +73,10 @@ export default function LoginScreen() {
           </View>
         </View>
 
-        {/* Social Button Placeholder */}
         <Button
-          label="Continue with Letterboxd"
+          label="Use demo account"
           variant="secondary"
-          disabled
+          onPress={fillDemoCredentials}
           style={{ marginBottom: 18 }}
         />
 
@@ -98,10 +106,6 @@ export default function LoginScreen() {
           onSubmitEditing={handleLogin}
         />
 
-        <TouchableOpacity style={styles.forgotPassword}>
-          <Text style={styles.forgotPasswordText}>Forgot password?</Text>
-        </TouchableOpacity>
-
         {error && <Text style={styles.error}>{error}</Text>}
 
         <Button
@@ -121,7 +125,6 @@ export default function LoginScreen() {
             Create an account
           </Text>
         </Text>
-        <Text style={styles.securedText}>SECURED · OAUTH 2.0</Text>
       </View>
     </ScreenContainer>
   );
@@ -168,17 +171,6 @@ const styles = StyleSheet.create({
     color: theme.colors.textSubtle,
     letterSpacing: 1.8,
   },
-  forgotPassword: {
-    alignSelf: 'flex-end',
-    marginBottom: theme.spacing.lg,
-    marginTop: -4,
-  },
-  forgotPasswordText: {
-    fontFamily: theme.typography.fontFamily.sans,
-    fontSize: 12,
-    fontWeight: '600',
-    color: theme.colors.textMuted,
-  },
   error: {
     fontFamily: theme.typography.fontFamily.sans,
     fontSize: 13,
@@ -199,12 +191,5 @@ const styles = StyleSheet.create({
   footerLink: {
     color: theme.colors.primary,
     fontWeight: '700',
-  },
-  securedText: {
-    fontFamily: theme.typography.fontFamily.mono,
-    fontSize: 9,
-    color: theme.colors.textSubtle,
-    letterSpacing: 1.8,
-    marginTop: 12,
   },
 });
