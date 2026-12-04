@@ -133,7 +133,7 @@ export class MatchService {
     if (!meetingPoint) {
       // Cold start: fallback to recent/popular movies if no taste vector
       movies = await this.prisma.$queryRawUnsafe(`
-        SELECT id, title, year, "posterPath", 1 as distance
+        SELECT id, title, year, overview, "posterPath", 1 as distance
         FROM movies
         WHERE id NOT IN (
           SELECT "movieId" FROM swipes WHERE "sessionId" = $1
@@ -149,7 +149,7 @@ export class MatchService {
 
     if (session.mode === SessionMode.DISCOVERY) {
       movies = await this.prisma.$queryRawUnsafe(`
-        SELECT m.id, m.title, m.year, m."posterPath",
+        SELECT m.id, m.title, m.year, m.overview, m."posterPath",
                m.embedding <=> $1::vector AS distance
         FROM movies m
         WHERE m.embedding IS NOT NULL
@@ -177,7 +177,7 @@ export class MatchService {
           INTERSECT
           SELECT "movieId" FROM watchlist_items WHERE "userId" = $4
         )
-        SELECT m.id, m.title, m.year, m."posterPath",
+        SELECT m.id, m.title, m.year, m.overview, m."posterPath",
                m.embedding <=> $1::vector AS distance
         FROM movies m
         JOIN intersection i ON m.id = i."movieId"
