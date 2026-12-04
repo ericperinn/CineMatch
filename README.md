@@ -1,90 +1,113 @@
 # CineMatch
 
-Tinder-style movie matcher for couples and groups. Two connected users swipe on AI-filtered films until they accumulate three mutual likes — the "podium". Resolves the "what should we watch tonight?" deadlock using semantic similarity over Letterboxd taste profiles, not rigid genre tags.
+**Tinder for movies, for two.** Two friends open a session, swipe on films picked for *both* of their tastes, and stop at three mutual likes — the podium. It ends the "what should we watch tonight?" deadlock with semantic similarity over what each person actually loves, not genre tags.
+
+<p align="center">
+  <img src="docs/assets/demo.gif" alt="Two phones side by side: one user invites the other, both swipe, three matches fill the podium" width="560" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/invite.png" alt="Incoming invite on the home screen" width="200" />
+  <img src="docs/assets/deck.png" alt="Swipe deck with poster, year and synopsis" width="200" />
+  <img src="docs/assets/match.png" alt="It's a match banner" width="200" />
+  <img src="docs/assets/podium.png" alt="Podium with three films" width="200" />
+</p>
 
 > **Heads up to AI agents:** read [CLAUDE.md](CLAUDE.md) first. Project conventions and the docs index live there.
 
-## Stack
+## How the match works
 
-- **NestJS** + TypeScript — API, WebSocket gateway, BullMQ workers
-- **FastAPI** + Sentence-BERT — embeddings microservice (Python)
-- **PostgreSQL** + **pgvector** — relational data + 384-dim vectors in one DB
-- **Redis** + **BullMQ** — background jobs, cache, eventual pub-sub
-- **Prisma** — ORM and migrations
-- **Front-end**: undecided (React / Next.js / React Native)
+1. **Every film becomes a vector.** A worker pulls films from TMDB and sends each synopsis to a FastAPI service running Sentence-BERT (`all-MiniLM-L6-v2`). The 384-dim embedding lands in Postgres via **pgvector**, behind an HNSW index.
+2. **Every user becomes a vector.** Their Letterboxd favorites and recent high-rated diary entries are averaged, favorites weighted higher and only the most recent diary entries counted.
+3. **The session looks between the two.** The midpoint of both taste vectors drives a cosine kNN query (`embedding <=> midpoint`). Movies already swiped, disliked recently (15-day cooldown) or already watched are filtered out.
+4. **Swipes go over WebSocket.** When both like the same film it's a match; three matches complete the podium for both phones in real time.
 
-Full rationale in [docs/02-architecture.md](docs/02-architecture.md).
+With Ana (sci-fi favorites) and Bruno (drama favorites), the podium lands on *Interstellar*, *Inception* and *The Matrix* — the films that sit between them.
 
-## Repository layout
+Details and tunables: [docs/05-match-algorithm.md](docs/05-match-algorithm.md), [`match.config.ts`](apps/api/src/config/match.config.ts).
 
-```
-.
-├── apps/
-│   ├── api/              # NestJS REST + WebSocket gateway        (Phase 2)
-│   ├── worker/           # NestJS standalone — BullMQ consumers    (Phase 2)
-│   └── ml/               # FastAPI — SBERT embeddings              (Phase 2)
-├── packages/
-│   └── database/         # Prisma schema, migrations, client       (Phase 2)
-├── docs/                 # All product + technical docs (pt-BR)
-│   └── diagrams/         # Mermaid source for diagrams
-├── .claude/
-│   └── skills/           # Project-scoped Claude Code skills
-├── docker-compose.yml
-├── .env.example
-└── CLAUDE.md             # Agent onboarding
+## Architecture
+
+```mermaid
+flowchart LR
+  app["Expo app<br/>(iOS · Android · web)"] -- REST + WebSocket --> api["NestJS API<br/>+ /match gateway"]
+  api -- Prisma + kNN --> pg[("Postgres<br/>+ pgvector")]
+  api -- enqueue --> redis[("Redis<br/>Bull queues")]
+  redis --> worker["NestJS worker"]
+  worker -- scrape --> lb["Letterboxd"]
+  worker -- metadata --> tmdb["TMDB"]
+  worker -- synopsis --> ml["FastAPI<br/>SBERT"]
+  worker -- embeddings --> pg
 ```
 
-## Quick start
-
-This is **Phase 1** — only infrastructure is configured. Application services are scaffolded in subsequent phases.
-
-```bash
-# 1. Clone and enter the repo
-git clone <url> cinematch && cd cinematch
-
-# 2. Set up environment variables
-cp .env.example .env
-
-# 3. Bring up Postgres (with pgvector) and Redis
-docker compose up -d postgres redis
-
-# 4. Confirm both are healthy
-docker compose ps
-```
-
-You should see `cinematch-postgres` and `cinematch-redis` running and healthy.
-
-To tear down:
-
-```bash
-docker compose down       # stop containers, keep data
-docker compose down -v    # stop + wipe volumes
-```
-
-> Local Node tooling uses **plain npm** (npm workspaces). pnpm and yarn are not used in this project.
-
-## Documentation
-
-The complete documentation set (in pt-BR — the project owner is the primary reader) lives in [docs/](docs/). Start with [docs/README.md](docs/README.md).
-
-| If you need... | Read |
+| Path | What it is |
 |---|---|
-| Product context | [docs/01-overview.md](docs/01-overview.md) |
-| Architecture decisions | [docs/02-architecture.md](docs/02-architecture.md) |
-| Data model | [docs/03-data-model.md](docs/03-data-model.md) |
-| API contracts | [docs/04-api-contracts.md](docs/04-api-contracts.md) |
-| Match algorithm | [docs/05-match-algorithm.md](docs/05-match-algorithm.md) |
-| Letterboxd integration | [docs/06-letterboxd.md](docs/06-letterboxd.md) |
-| Gamification rules | [docs/07-gamification.md](docs/07-gamification.md) |
-| Roadmap | [docs/08-roadmap.md](docs/08-roadmap.md) |
+| `apps/api` | NestJS REST API (auth, friends, profile, sessions) and the raw `ws` gateway at `/match` |
+| `apps/worker` | Bull consumers: Letterboxd sync, TMDB discovery, embedding |
+| `apps/ml` | FastAPI service that turns text into SBERT embeddings |
+| `apps/mobile` | Expo SDK 58 / React Native app (Expo Router, React Query, Reanimated) |
+| `packages/database` | Prisma schema, migrations (incl. the raw-SQL HNSW index) and the demo seed |
+| `e2e` | Playwright tests that drive two browsers through a full session |
 
-## Project conventions
+Architecture rationale (pt-BR): [docs/02-architecture.md](docs/02-architecture.md).
 
-- **Code, comments, identifiers, commit messages, and branch names: English.**
-- **Documentation: Portuguese (pt-BR).**
-- **Commits follow [Conventional Commits](https://www.conventionalcommits.org/).** See the [commit-cinematch skill](.claude/skills/commit-cinematch/SKILL.md) for the exact format used here.
-- All tunable gameplay constants live in a single config module — see [docs/07-gamification.md](docs/07-gamification.md).
+## Run it locally
 
-## Status
+Requires Docker, Node 20+ and a free [TMDB API key](https://www.themoviedb.org/settings/api).
 
-Phase 1 of the roadmap is complete. Next: Phase 2 — Prisma schema and empty NestJS / FastAPI scaffolds. See [docs/08-roadmap.md](docs/08-roadmap.md).
+```bash
+cp .env.example .env            # then set TMDB_API_KEY
+npm install --legacy-peer-deps
+docker compose up -d --build    # postgres, redis, ml, api (:3001), worker
+```
+
+Apply migrations, load the catalogue (≈200 films; the worker embeds them in the background) and create the demo users:
+
+```bash
+cd packages/database
+DATABASE_URL=postgresql://cinematch:cinematch@localhost:5432/cinematch npx prisma migrate deploy
+curl -X POST localhost:3001/dev/tmdb/populate -H 'content-type: application/json' \
+  -d '{"trendingPages": 5, "popularPages": 5}'
+DATABASE_URL=postgresql://cinematch:cinematch@localhost:5432/cinematch node prisma/seed.js
+```
+
+Start the app and scan the QR code with Expo Go, or press `w` for the web build:
+
+```bash
+cd apps/mobile && npx expo start --lan
+```
+
+The app finds the API on the same host as the Expo dev server, so it works from a phone on the same Wi-Fi with no config. Log in with **Use demo account**:
+
+| Account | Password | Taste |
+|---|---|---|
+| `demo1@cinematch.dev` (Ana) | `cinematch-demo` | sci-fi |
+| `demo2@cinematch.dev` (Bruno) | `cinematch-demo` | drama |
+
+They are already friends: log one in on the phone and the other on the web, then tap the friend's name to start a session.
+
+> The `/dev/*` endpoints only exist when `NODE_ENV` isn't `production`.
+
+## Tests
+
+```bash
+cd apps/api && npx jest       # match algorithm + WebSocket gateway
+cd apps/worker && npx jest    # Letterboxd parsers against saved fixtures
+
+cd e2e && npm install && npm test   # needs the stack above and `npx expo start --web`
+```
+
+The E2E suite logs both demo users into separate browser contexts, plays a session to the podium, and checks that a partner leaving ends the session for the other side. Set `PW_CHANNEL=chrome` to reuse an installed Chrome.
+
+CI (GitHub Actions) typechecks the API, worker and app and runs the unit tests on every push and pull request.
+
+## Docs
+
+The product and technical docs are in pt-BR, in [docs/](docs/README.md): overview, architecture, data model, API contracts, match algorithm, Letterboxd integration, gamification and [roadmap](docs/08-roadmap.md).
+
+## Conventions
+
+- Code, identifiers and commits in English; docs in pt-BR.
+- [Conventional Commits](https://www.conventionalcommits.org/) — see the [commit-cinematch skill](.claude/skills/commit-cinematch/SKILL.md).
+- Gameplay tunables live in config, never inline.
+- Migrations go through `npm run prisma:migrate:dev` so Prisma never drops the HNSW index — see the [prisma-migrate skill](.claude/skills/prisma-migrate/SKILL.md).
