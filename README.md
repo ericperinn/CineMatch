@@ -45,7 +45,7 @@ flowchart LR
 | `apps/api` | NestJS REST API (auth, friends, profile, sessions) and the raw `ws` gateway at `/match` |
 | `apps/worker` | Bull consumers: Letterboxd sync, TMDB discovery, embedding |
 | `apps/ml` | FastAPI service that turns text into SBERT embeddings |
-| `apps/mobile` | Expo SDK 58 / React Native app (Expo Router, React Query, Reanimated) |
+| `apps/mobile` | Expo SDK 58 / React Native app (Expo Router, React Query, Reanimated): friend search and share links, push notifications, password reset |
 | `packages/database` | Prisma schema, migrations (incl. the raw-SQL HNSW index) and the demo seed |
 | `e2e` | Playwright tests that drive two browsers through a full session |
 
