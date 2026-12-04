@@ -5,13 +5,40 @@ import { Queue } from "bull";
 import { PrismaService } from "../prisma/prisma.service";
 import { QUEUE_NAMES, SyncProfileJob } from "./queue-names";
 
+type DiscoverMovieJob = { tmdbId: string };
+
 @Injectable()
 export class ProfileService {
   constructor(
     private readonly prisma: PrismaService,
     @InjectQueue(QUEUE_NAMES.SYNC_PROFILE)
     private readonly syncQueue: Queue<SyncProfileJob>,
+    @InjectQueue(QUEUE_NAMES.DISCOVER_MOVIE)
+    private readonly discoverMovieQueue: Queue<DiscoverMovieJob>,
   ) {}
+
+  async enqueueDiscoverMovies(tmdbIds: string[]) {
+    const ids = [...new Set(tmdbIds.map((id) => String(id).trim()).filter(Boolean))];
+    if (ids.length === 0) {
+      return { queued: 0 };
+    }
+
+    await Promise.all(
+      ids.map((tmdbId) =>
+        this.discoverMovieQueue.add(
+          { tmdbId },
+          {
+            removeOnComplete: 200,
+            removeOnFail: 200,
+            attempts: 5,
+            backoff: { type: "exponential", delay: 30_000 },
+          },
+        ),
+      ),
+    );
+
+    return { queued: ids.length };
+  }
 
   async dispatchSync(userId: string): Promise<{ jobId: string; queued: boolean }> {
     const user = await this.prisma.user.findUnique({

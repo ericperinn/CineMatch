@@ -4,6 +4,8 @@
  */
 export const QUEUE_NAMES = {
   SYNC_PROFILE: "sync-profile",
+  DISCOVER_MOVIE: "discover-movie",
+  POPULATE_TMDB: "populate-tmdb",
 } as const;
 
 export interface SyncProfileJob {

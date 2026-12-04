@@ -10,6 +10,9 @@ import { ProfileModule } from "./profile/profile.module";
 import { UsersModule } from "./users/users.module";
 import { MatchModule } from "./match/match.module";
 import { SessionsModule } from "./sessions/sessions.module";
+import { DevController } from "./dev/dev.controller";
+
+const isDev = process.env.NODE_ENV !== "production";
 
 @Module({
   imports: [
@@ -34,7 +37,7 @@ import { SessionsModule } from "./sessions/sessions.module";
     MatchModule,
     SessionsModule,
   ],
-  controllers: [],
+  controllers: isDev ? [DevController] : [],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
