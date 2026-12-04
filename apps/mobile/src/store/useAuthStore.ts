@@ -8,6 +8,9 @@ export interface User {
   email: string;
   letterboxdUsername?: string | null;
   avatarUrl?: string | null;
+  notifyFriendRequests?: boolean;
+  notifySessionInvites?: boolean;
+  notifyMatches?: boolean;
 }
 
 interface AuthState {
@@ -15,6 +18,7 @@ interface AuthState {
   user: User | null;
   hasHydrated: boolean;
   setAuth: (token: string, user: User) => void;
+  setUser: (user: User) => void;
   logout: () => void;
   setHasHydrated: (value: boolean) => void;
 }
@@ -26,6 +30,7 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       hasHydrated: false,
       setAuth: (token, user) => set({ token, user }),
+      setUser: (user) => set({ user }),
       logout: () => set({ token: null, user: null }),
       setHasHydrated: (value) => set({ hasHydrated: value }),
     }),

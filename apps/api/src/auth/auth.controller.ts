@@ -4,8 +4,10 @@ import { Throttle } from "@nestjs/throttler";
 import { AUTH_THROTTLE } from "../throttle.config";
 import { AuthService } from "./auth.service";
 import { AuthenticatedUser, CurrentUser } from "./current-user.decorator";
+import { ForgotPasswordDto } from "./dto/forgot-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 
 @ApiTags("auth")
@@ -35,5 +37,25 @@ export class AuthController {
   @ApiOperation({ summary: "Return the authenticated user's profile" })
   me(@CurrentUser() user: AuthenticatedUser) {
     return { user };
+  }
+
+  @Post("forgot-password")
+  @Throttle({ default: AUTH_THROTTLE })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Send a password reset email — always returns OK to avoid leaking account existence",
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    await this.authService.forgotPassword(dto);
+    return { ok: true };
+  }
+
+  @Post("reset-password")
+  @Throttle({ default: AUTH_THROTTLE })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Set a new password using a token from a reset email" })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto);
+    return { ok: true };
   }
 }

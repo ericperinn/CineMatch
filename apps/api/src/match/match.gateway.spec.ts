@@ -25,7 +25,8 @@ describe("MatchGateway disconnect handling", () => {
     matchService = { abandonActiveSessionsFor: jest.fn(), abandonSession: jest.fn() };
     const jwt = { verify: (token: string) => ({ sub: token }) };
     const config = { get: () => "secret" };
-    gateway = new MatchGateway(jwt as any, config as any, matchService as any);
+    const push = { sendToUser: jest.fn().mockResolvedValue(undefined) };
+    gateway = new MatchGateway(jwt as any, config as any, matchService as any, push as any);
   });
 
   afterEach(() => jest.useRealTimers());

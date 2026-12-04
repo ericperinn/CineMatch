@@ -10,6 +10,7 @@ import { ProfileModule } from "./profile/profile.module";
 import { UsersModule } from "./users/users.module";
 import { MatchModule } from "./match/match.module";
 import { SessionsModule } from "./sessions/sessions.module";
+import { PushModule } from "./push/push.module";
 import { DevController } from "./dev/dev.controller";
 import { DEFAULT_THROTTLE } from "./throttle.config";
 
@@ -31,6 +32,7 @@ const isDev = process.env.NODE_ENV !== "production";
     ProfileModule,
     MatchModule,
     SessionsModule,
+    PushModule,
   ],
   controllers: isDev ? [DevController] : [],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
