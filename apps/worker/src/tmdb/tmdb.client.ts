@@ -11,6 +11,13 @@ export interface TmdbMovie {
   poster_path: string | null;
 }
 
+interface TmdbListResponse<T> {
+  page: number;
+  results: T[];
+  total_pages: number;
+  total_results: number;
+}
+
 @Injectable()
 export class TmdbClient {
   private readonly logger = new Logger(TmdbClient.name);
@@ -48,5 +55,27 @@ export class TmdbClient {
       throw new Error(`TMDB /movie/${tmdbId} returned ${response.status}`);
     }
     return response.data;
+  }
+
+  async getTrendingMovies(page: number = 1): Promise<TmdbMovie[]> {
+    if (!this.axios) return [];
+    const response = await this.axios.get<TmdbListResponse<TmdbMovie>>(`/trending/movie/week`, {
+      params: { page },
+    });
+    if (response.status !== 200) {
+      throw new Error(`TMDB /trending/movie/week returned ${response.status}`);
+    }
+    return response.data.results ?? [];
+  }
+
+  async getPopularMovies(page: number = 1): Promise<TmdbMovie[]> {
+    if (!this.axios) return [];
+    const response = await this.axios.get<TmdbListResponse<TmdbMovie>>(`/movie/popular`, {
+      params: { page },
+    });
+    if (response.status !== 200) {
+      throw new Error(`TMDB /movie/popular returned ${response.status}`);
+    }
+    return response.data.results ?? [];
   }
 }
