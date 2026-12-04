@@ -59,7 +59,11 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   handleDisconnect(client: AuthenticatedWebSocket) {
     if (client.userId) {
-      this.userSockets.delete(client.userId);
+      // A reconnect registers the new socket before the old one finishes
+      // closing; only drop the entry if it still points at this socket.
+      if (this.userSockets.get(client.userId) === client) {
+        this.userSockets.delete(client.userId);
+      }
       this.logger.log(`User ${client.userId} disconnected`);
       // Note: we are not immediately abandoning sessions here for simplicity in v1.
       // If needed, we can loop through their active sessions and abandon them.
