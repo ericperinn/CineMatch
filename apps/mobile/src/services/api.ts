@@ -1,13 +1,25 @@
 import axios from 'axios';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { useAuthStore } from '../store/useAuthStore';
 
 // The CineMatch API is exposed on host port 3001 (3000 is taken by another app).
-// EXPO_PUBLIC_API_URL (set in .env) wins; the fallback covers each runtime:
-// Android emulator reaches the host via 10.0.2.2, iOS simulator/web via localhost.
-// A physical device (Expo Go) needs your machine's LAN IP set in .env.
-const fallbackHost = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
-export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${fallbackHost}:3001`;
+const API_PORT = 3001;
+
+// EXPO_PUBLIC_API_URL wins. Otherwise assume the API runs on the same machine
+// that serves the JS bundle: Expo Go reports that host in `hostUri`, which is
+// the dev machine's LAN IP on a physical device, so no per-developer config is
+// needed.
+function resolveDevHost(): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return window.location.hostname;
+  }
+  const bundlerHost = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (bundlerHost) return bundlerHost;
+  return Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
+}
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${resolveDevHost()}:${API_PORT}`;
 
 export const api = axios.create({
   baseURL: `${API_URL}/api/v1`,

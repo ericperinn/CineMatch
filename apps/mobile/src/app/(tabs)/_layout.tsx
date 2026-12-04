@@ -1,3 +1,4 @@
+import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '@/constants/theme';
@@ -11,11 +12,11 @@ const ICONS = {
 type TabName = keyof typeof ICONS;
 
 function tabIcon(name: TabName) {
-  return ({ color, focused }: { color: string; focused: boolean }) => (
+  return ({ color, focused }: { color: ColorValue; focused: boolean }) => (
     <Ionicons
       name={focused ? ICONS[name].focused : ICONS[name].unfocused}
       size={22}
-      color={color}
+      color={color as string}
     />
   );
 }

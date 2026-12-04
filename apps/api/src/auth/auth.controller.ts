@@ -1,5 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import { AUTH_THROTTLE } from "../throttle.config";
 import { AuthService } from "./auth.service";
 import { AuthenticatedUser, CurrentUser } from "./current-user.decorator";
 import { ForgotPasswordDto } from "./dto/forgot-password.dto";
@@ -14,6 +16,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post("register")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a new user account" })
   register(@Body() dto: RegisterDto) {
@@ -21,6 +24,7 @@ export class AuthController {
   }
 
   @Post("login")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Exchange credentials for a JWT access token" })
   login(@Body() dto: LoginDto) {
@@ -36,6 +40,7 @@ export class AuthController {
   }
 
   @Post("forgot-password")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Send a password reset email — always returns OK to avoid leaking account existence",
@@ -46,6 +51,7 @@ export class AuthController {
   }
 
   @Post("reset-password")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Set a new password using a token from a reset email" })
   async resetPassword(@Body() dto: ResetPasswordDto) {

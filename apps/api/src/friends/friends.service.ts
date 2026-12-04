@@ -64,11 +64,19 @@ export class FriendsService {
   }
 
   async listPending(userId: string) {
-    return this.prisma.friendship.findMany({
+    const rows = await this.prisma.friendship.findMany({
       where: { friendId: userId, status: FriendshipStatus.PENDING },
       select: friendSelect,
       orderBy: { createdAt: "desc" },
     });
+
+    // Incoming requests only, so the sender (`user`) is always the other person.
+    return rows.map((row) => ({
+      id: row.id,
+      status: row.status,
+      createdAt: row.createdAt,
+      user: row.user,
+    }));
   }
 
   async sendRequest(senderId: string, targetId: string) {

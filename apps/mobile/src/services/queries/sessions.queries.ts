@@ -19,6 +19,28 @@ export interface SessionHistoryEntry {
   podium: SessionHistoryMovie[];
 }
 
+export interface SessionInvite {
+  sessionId: string;
+  mode: string;
+  host: { id: string; name: string; avatarUrl: string | null };
+}
+
+export const SESSION_INVITES_KEY = ['sessions', 'invites'];
+
+// Live invites arrive over the socket; polling recovers the ones sent while
+// this user was offline.
+const INVITES_REFETCH_MS = 15000;
+
+export const useSessionInvites = () =>
+  useQuery({
+    queryKey: SESSION_INVITES_KEY,
+    queryFn: async () => {
+      const { data } = await api.get<SessionInvite[]>('/sessions/invites');
+      return data;
+    },
+    refetchInterval: INVITES_REFETCH_MS,
+  });
+
 export const useSessionHistory = () =>
   useQuery({
     queryKey: ['sessions', 'history'],

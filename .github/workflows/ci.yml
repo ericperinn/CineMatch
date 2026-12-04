@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Typecheck and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Expo SDK 58 still has peer ranges npm can't reconcile with React 19.3.
+      - run: npm ci --legacy-peer-deps
+
+      - run: npx prisma generate --schema packages/database/prisma/schema.prisma
+
+      - name: API
+        working-directory: apps/api
+        run: npx tsc --noEmit -p . && npx jest --ci
+
+      - name: Worker
+        working-directory: apps/worker
+        run: npx tsc --noEmit -p . && npx jest --ci
+
+      - name: Mobile
+        working-directory: apps/mobile
+        run: npx tsc --noEmit
+
+  ml:
+    name: ML service syntax check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: python -m py_compile apps/ml/main.py

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { SessionStatus } from "@prisma/client";
+import { matchConfig } from "../config/match.config";
 import { PrismaService } from "../prisma/prisma.service";
 
 export interface PartnerInfo {
@@ -11,6 +12,25 @@ export interface PartnerInfo {
 @Injectable()
 export class SessionsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  // Sessions the user was invited to but has not started swiping in. The live
+  // `session:invite` socket event is lost if the guest is offline when the
+  // host creates the session; this lets the home screen recover it.
+  async listPendingInvites(userId: string) {
+    const since = new Date(Date.now() - matchConfig.INVITE_TTL_MINUTES * 60_000);
+    const sessions = await this.prisma.matchSession.findMany({
+      where: {
+        guestId: userId,
+        status: SessionStatus.IN_PROGRESS,
+        createdAt: { gte: since },
+        swipes: { none: { userId } },
+      },
+      include: { host: { select: { id: true, name: true, avatarUrl: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return sessions.map((s) => ({ sessionId: s.id, mode: s.mode, host: s.host }));
+  }
 
   async listHistory(userId: string) {
     const sessions = await this.prisma.matchSession.findMany({

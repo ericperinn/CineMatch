@@ -123,8 +123,12 @@ export default function SessionScreen() {
       (data: { podium: Movie[] }) => setPodium(data.podium || [])
     );
 
-    const offAbandoned = socketService.on('session:abandoned', () => {
-      setError('Your friend left the session.');
+    const offAbandoned = socketService.on('session:abandoned', (data?: { reason?: string }) => {
+      setError(
+        data?.reason === 'partner-disconnected'
+          ? 'Your friend lost connection and the session ended.'
+          : 'Your friend left the session.'
+      );
     });
 
     const offError = socketService.on('error', (err: { code?: string; message?: string }) => {
@@ -880,6 +884,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: theme.spacing.lg,
     paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.xl + 32,
   },
   actionBtn: {
@@ -965,7 +970,7 @@ const styles = StyleSheet.create({
 
   // Match celebration
   matchBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(2,6,23,0.55)',
   },
   matchBanner: {
@@ -1118,7 +1123,7 @@ const styles = StyleSheet.create({
 
   // Movie detail modal
   modalBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(2,6,23,0.7)',
   },
   modalSheet: {

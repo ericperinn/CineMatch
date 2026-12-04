@@ -178,7 +178,7 @@ export function EditProfileSheet({
 
 const styles = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(2,6,23,0.7)',
   },
   sheet: {

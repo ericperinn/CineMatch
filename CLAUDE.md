@@ -4,7 +4,7 @@ This file is the entry point for any AI agent working on this repo. Read it firs
 
 ## What this project is
 
-CineMatch is a "Tinder for movies" web app for couples and groups. Two connected users swipe on AI-filtered films until they accumulate 3 mutual likes (the "podium"). It resolves the "what should we watch tonight?" deadlock using semantic similarity rather than rigid genre tags.
+CineMatch is a "Tinder for movies" mobile app (Expo, also runs on web) for couples and groups. Two connected users swipe on AI-filtered films until they accumulate 3 mutual likes (the "podium"). It resolves the "what should we watch tonight?" deadlock using semantic similarity rather than rigid genre tags.
 
 The product spec is documented in [docs/01-overview.md](docs/01-overview.md). All other docs are listed in [docs/README.md](docs/README.md).
 
@@ -18,7 +18,7 @@ The product spec is documented in [docs/01-overview.md](docs/01-overview.md). Al
 | Relational DB | PostgreSQL + pgvector | One DB for both rows and vectors; cosine via `<=>` |
 | Queues | BullMQ on Redis | Native to Node, dashboard included, no extra broker |
 | ORM | Prisma | TypeScript-first, great migrations |
-| Front-end | Undecided (React / Next.js / React Native) | To be decided with the user |
+| Front-end | Expo SDK 58 + React Native (Expo Router, React Query) | One codebase for iOS, Android and web; Expo Go for dev |
 
 Full rationale in [docs/02-architecture.md](docs/02-architecture.md).
 
@@ -29,9 +29,11 @@ Full rationale in [docs/02-architecture.md](docs/02-architecture.md).
 ├── apps/
 │   ├── api/           # NestJS — REST + WebSocket gateway
 │   ├── worker/        # NestJS standalone — BullMQ consumers
-│   └── ml/            # FastAPI — SBERT embeddings microservice
+│   ├── ml/            # FastAPI — SBERT embeddings microservice
+│   └── mobile/        # Expo / React Native app
+├── e2e/               # Playwright two-browser tests (own package.json)
 ├── packages/
-│   └── database/      # Prisma schema, migrations, generated client
+│   └── database/      # Prisma schema, migrations, demo seed, migrate wrapper
 ├── docs/              # All product + technical documentation (pt-BR)
 │   └── diagrams/      # Mermaid sources for diagrams
 ├── .claude/
@@ -78,11 +80,21 @@ When you notice a workflow being repeated more than twice, propose a new skill.
 
 ## Running locally
 
-The full stack runs via Docker Compose. See [docs/02-architecture.md](docs/02-architecture.md#running-locally) for the up-to-date command list.
+The README has the full walkthrough. In short:
 
 ```bash
-cp .env.example .env
-docker compose up -d postgres redis    # infra only, for now
+cp .env.example .env                       # set TMDB_API_KEY
+docker compose up -d --build               # postgres, redis, ml, api (:3001), worker
+curl -X POST localhost:3001/dev/tmdb/populate -H 'content-type: application/json' -d '{}'
+(cd packages/database && DATABASE_URL=postgresql://cinematch:cinematch@localhost:5432/cinematch node prisma/seed.js)
+(cd apps/mobile && npx expo start --lan)   # demo login: demo1@cinematch.dev / cinematch-demo
 ```
 
-Application services (`api`, `worker`, `ml`) will be added to compose as each is scaffolded in subsequent phases.
+The API runs in Docker from a built image: after changing `apps/api` or `apps/worker`, run
+`docker compose up -d --build api worker`.
+
+## Verifying changes
+
+- `npx tsc --noEmit -p .` and `npx jest` in `apps/api` and `apps/worker`; `npx tsc --noEmit` in `apps/mobile`.
+- `cd e2e && npm test` (with the stack and `npx expo start --web` running) plays a full session in two browsers.
+- New migrations: `npm run --workspace=@cinematch/database prisma:migrate:dev -- --name <name>`, never `prisma migrate dev` directly (it would drop the HNSW index).

@@ -6,6 +6,7 @@ export const QUEUE_NAMES = {
   SYNC_PROFILE: "sync-profile",
   DISCOVER_MOVIE: "discover-movie",
   EMBED_MOVIE: "embed-movie",
+  POPULATE_TMDB: "populate-tmdb",
 } as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[keyof typeof QUEUE_NAMES];
@@ -21,4 +22,9 @@ export interface DiscoverMovieJob {
 
 export interface EmbedMovieJob {
   movieId: string;
+}
+
+export interface PopulateTmdbJob {
+  trendingPages: number;
+  popularPages: number;
 }

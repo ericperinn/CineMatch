@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -31,17 +31,16 @@ import {
   type UserSearchResult,
 } from '@/services/queries/friends.queries';
 import { extractApiError } from '@/services/queries/auth.queries';
+import {
+  SESSION_INVITES_KEY,
+  useSessionInvites,
+  type SessionInvite,
+} from '@/services/queries/sessions.queries';
 import { socketService } from '@/services/socket';
 import { success, tap, warn } from '@/lib/feedback';
 
 interface CreatedSession {
   id: string;
-}
-
-interface SessionInvite {
-  sessionId: string;
-  mode: string;
-  host: { id: string; name: string; avatarUrl: string | null };
 }
 
 export default function HomeScreen() {
@@ -61,12 +60,23 @@ export default function HomeScreen() {
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [cancelingId, setCancelingId] = useState<string | null>(null);
-  const [invites, setInvites] = useState<SessionInvite[]>([]);
+  const [liveInvites, setLiveInvites] = useState<SessionInvite[]>([]);
+  const [hiddenInviteIds, setHiddenInviteIds] = useState<Set<string>>(new Set());
+  const { data: polledInvites } = useSessionInvites();
   const [searchInput, setSearchInput] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const queryClient = useQueryClient();
+
+  const invites = useMemo(() => {
+    const seen = new Set<string>();
+    return [...liveInvites, ...(polledInvites ?? [])].filter((invite) => {
+      if (seen.has(invite.sessionId) || hiddenInviteIds.has(invite.sessionId)) return false;
+      seen.add(invite.sessionId);
+      return true;
+    });
+  }, [liveInvites, polledInvites, hiddenInviteIds]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(searchInput.trim()), 300);
@@ -77,7 +87,10 @@ export default function HomeScreen() {
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await queryClient.invalidateQueries({ queryKey: ['friends'] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['friends'] }),
+      queryClient.invalidateQueries({ queryKey: SESSION_INVITES_KEY }),
+    ]);
     setRefreshing(false);
   };
 
@@ -93,9 +106,7 @@ export default function HomeScreen() {
       setError(err?.message ?? 'Something went wrong');
     });
     const offInvite = socketService.on('session:invite', (invite: SessionInvite) => {
-      setInvites((prev) =>
-        prev.some((i) => i.sessionId === invite.sessionId) ? prev : [invite, ...prev]
-      );
+      setLiveInvites((prev) => [invite, ...prev]);
     });
 
     return () => {
@@ -105,15 +116,19 @@ export default function HomeScreen() {
     };
   }, [router]);
 
+  const hideInvite = (sessionId: string) => {
+    setHiddenInviteIds((prev) => new Set(prev).add(sessionId));
+  };
+
   const acceptInvite = (invite: SessionInvite) => {
     tap();
-    setInvites((prev) => prev.filter((i) => i.sessionId !== invite.sessionId));
+    hideInvite(invite.sessionId);
     router.push(`/session/${invite.sessionId}?role=guest`);
   };
 
   const dismissInvite = (sessionId: string) => {
     tap();
-    setInvites((prev) => prev.filter((i) => i.sessionId !== sessionId));
+    hideInvite(sessionId);
   };
 
   const startWith = (friend: FriendshipRow['friend']) => {

@@ -1,0 +1,14 @@
+{
+  "name": "@cinematch/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Two-browser end-to-end tests against the Expo web build",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

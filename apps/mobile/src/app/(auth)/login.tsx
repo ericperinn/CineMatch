@@ -16,6 +16,9 @@ import { theme } from '@/constants/theme';
 import { extractApiError, useLoginMutation } from '@/services/queries/auth.queries';
 import { tap, warn } from '@/lib/feedback';
 
+// Created by packages/database/prisma/seed.js.
+const DEMO_ACCOUNT = { email: 'demo1@cinematch.dev', password: 'cinematch-demo' };
+
 export default function LoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -25,6 +28,13 @@ export default function LoginScreen() {
   const { mutate: login, isPending } = useLoginMutation();
 
   const canSubmit = email.trim().length > 0 && password.length > 0 && !isPending;
+
+  const fillDemoCredentials = () => {
+    tap();
+    setError(null);
+    setEmail(DEMO_ACCOUNT.email);
+    setPassword(DEMO_ACCOUNT.password);
+  };
 
   const handleLogin = () => {
     if (!canSubmit) return;
@@ -91,6 +101,12 @@ export default function LoginScreen() {
               onPress={handleLogin}
               isLoading={isPending}
               disabled={!canSubmit}
+              style={{ marginTop: theme.spacing.sm }}
+            />
+            <Button
+              label="Use demo account"
+              variant="secondary"
+              onPress={fillDemoCredentials}
               style={{ marginTop: theme.spacing.sm }}
             />
 
