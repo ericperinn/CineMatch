@@ -108,8 +108,12 @@ export default function SessionScreen() {
       (data: { podium: Movie[] }) => setPodium(data.podium || [])
     );
 
-    const offAbandoned = socketService.on('session:abandoned', () => {
-      setError('Session was abandoned');
+    const offAbandoned = socketService.on('session:abandoned', (data?: { reason?: string }) => {
+      setError(
+        data?.reason === 'partner-disconnected'
+          ? 'Your friend lost connection and the session ended.'
+          : 'Your friend left the session.'
+      );
     });
 
     const offError = socketService.on('error', (err: { code?: string; message?: string }) => {
