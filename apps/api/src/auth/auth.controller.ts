@@ -1,5 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import { AUTH_THROTTLE } from "../throttle.config";
 import { AuthService } from "./auth.service";
 import { AuthenticatedUser, CurrentUser } from "./current-user.decorator";
 import { LoginDto } from "./dto/login.dto";
@@ -12,6 +14,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post("register")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a new user account" })
   register(@Body() dto: RegisterDto) {
@@ -19,6 +22,7 @@ export class AuthController {
   }
 
   @Post("login")
+  @Throttle({ default: AUTH_THROTTLE })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Exchange credentials for a JWT access token" })
   login(@Body() dto: LoginDto) {

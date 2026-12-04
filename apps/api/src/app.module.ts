@@ -11,6 +11,7 @@ import { UsersModule } from "./users/users.module";
 import { MatchModule } from "./match/match.module";
 import { SessionsModule } from "./sessions/sessions.module";
 import { DevController } from "./dev/dev.controller";
+import { DEFAULT_THROTTLE } from "./throttle.config";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -21,13 +22,7 @@ const isDev = process.env.NODE_ENV !== "production";
       envFilePath: [".env.local", ".env"],
       ignoreEnvFile: process.env.NODE_ENV === "production",
     }),
-    ThrottlerModule.forRoot([
-      // Default: 300 req/min per IP. Generous for dev with mobile polling
-      // (friends/pending every 15s) and multi-device testing.
-      { name: "default", ttl: 60_000, limit: 300 },
-      // Strict bucket — opt-in per endpoint with @Throttle({ strict: ... })
-      { name: "strict", ttl: 60_000, limit: 5 },
-    ]),
+    ThrottlerModule.forRoot([DEFAULT_THROTTLE]),
     PrismaModule,
     HealthModule,
     AuthModule,
