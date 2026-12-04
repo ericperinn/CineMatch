@@ -36,16 +36,34 @@ export class MatchService {
     return session;
   }
 
-  async abandonSession(sessionId: string) {
-    const session = await this.prisma.matchSession.findUnique({
-      where: { id: sessionId },
+  /** Abandons a running session the user takes part in; returns it only when it changed. */
+  async abandonSession(sessionId: string, userId: string) {
+    const { count } = await this.prisma.matchSession.updateMany({
+      where: {
+        id: sessionId,
+        status: SessionStatus.IN_PROGRESS,
+        OR: [{ hostId: userId }, { guestId: userId }],
+      },
+      data: { status: SessionStatus.ABANDONED, finishedAt: new Date() },
     });
-    if (session && session.status === SessionStatus.IN_PROGRESS) {
-      await this.prisma.matchSession.update({
-        where: { id: sessionId },
-        data: { status: SessionStatus.ABANDONED, finishedAt: new Date() },
-      });
-    }
+    if (count === 0) return null;
+    return this.prisma.matchSession.findUnique({ where: { id: sessionId } });
+  }
+
+  /** Abandons every running session the user takes part in and returns them. */
+  async abandonActiveSessionsFor(userId: string) {
+    const sessions = await this.prisma.matchSession.findMany({
+      where: {
+        status: SessionStatus.IN_PROGRESS,
+        OR: [{ hostId: userId }, { guestId: userId }],
+      },
+    });
+    if (sessions.length === 0) return [];
+    await this.prisma.matchSession.updateMany({
+      where: { id: { in: sessions.map((s) => s.id) }, status: SessionStatus.IN_PROGRESS },
+      data: { status: SessionStatus.ABANDONED, finishedAt: new Date() },
+    });
+    return sessions;
   }
 
   /**

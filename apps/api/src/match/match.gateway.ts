@@ -13,6 +13,7 @@ import {
 import { SessionMode, VoteType } from "@prisma/client";
 import { Server, WebSocket } from "ws";
 import { MatchService } from "./match.service";
+import { matchConfig } from "../config/match.config";
 
 interface AuthenticatedWebSocket extends WebSocket {
   userId: string;
@@ -25,6 +26,7 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   private readonly logger = new Logger(MatchGateway.name);
   private userSockets = new Map<string, AuthenticatedWebSocket>();
+  private disconnectTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -49,6 +51,7 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       (client as AuthenticatedWebSocket).userId = payload.sub;
       this.userSockets.set(payload.sub, client as AuthenticatedWebSocket);
+      this.cancelDisconnectTimer(payload.sub);
 
       this.logger.log(`User ${payload.sub} connected to MatchGateway`);
     } catch (err) {
@@ -58,15 +61,47 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   handleDisconnect(client: AuthenticatedWebSocket) {
-    if (client.userId) {
-      // A reconnect registers the new socket before the old one finishes
-      // closing; only drop the entry if it still points at this socket.
-      if (this.userSockets.get(client.userId) === client) {
-        this.userSockets.delete(client.userId);
+    if (!client.userId) return;
+    // A reconnect registers the new socket before the old one finishes
+    // closing; only drop the entry if it still points at this socket.
+    if (this.userSockets.get(client.userId) !== client) return;
+
+    this.userSockets.delete(client.userId);
+    this.logger.log(`User ${client.userId} disconnected`);
+
+    // Mobile sockets drop on every app switch, so give the user a window to
+    // come back before ending their sessions.
+    const userId = client.userId;
+    this.cancelDisconnectTimer(userId);
+    const timer = setTimeout(() => {
+      this.disconnectTimers.delete(userId);
+      void this.abandonSessionsOf(userId);
+    }, matchConfig.DISCONNECT_GRACE_MS);
+    timer.unref();
+    this.disconnectTimers.set(userId, timer);
+  }
+
+  private cancelDisconnectTimer(userId: string) {
+    const timer = this.disconnectTimers.get(userId);
+    if (timer) {
+      clearTimeout(timer);
+      this.disconnectTimers.delete(userId);
+    }
+  }
+
+  private async abandonSessionsOf(userId: string) {
+    if (this.userSockets.has(userId)) return;
+    try {
+      const sessions = await this.matchService.abandonActiveSessionsFor(userId);
+      for (const session of sessions) {
+        const partnerId = session.hostId === userId ? session.guestId : session.hostId;
+        this.sendToUser(partnerId, "session:abandoned", {
+          sessionId: session.id,
+          reason: "partner-disconnected",
+        });
       }
-      this.logger.log(`User ${client.userId} disconnected`);
-      // Note: we are not immediately abandoning sessions here for simplicity in v1.
-      // If needed, we can loop through their active sessions and abandon them.
+    } catch (error) {
+      this.logger.error(`Failed to abandon sessions of ${userId}`, error);
     }
   }
 
@@ -95,9 +130,7 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
     try {
       const session = await this.matchService.createSession(client.userId, payload.guestId, payload.mode);
       this.sendToUser(client.userId, "session:created", session);
-      // Push a live invite to the guest so they don't need to paste the code.
-      // If the guest is offline, this is a noop and they'd have to use the
-      // code (or a future REST endpoint listing pending invites).
+      // Offline guests pick the invite up later from GET /sessions/invites.
       this.sendToUser(payload.guestId, "session:invite", {
         sessionId: session.id,
         mode: session.mode,
@@ -135,10 +168,13 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: { sessionId: string },
   ) {
     try {
-      await this.matchService.abandonSession(payload.sessionId);
-      // Notify both if possible
-      // In a real app we'd fetch the session first to know the other user
-      this.sendToUser(client.userId, "session:abandoned", { reason: "User left" });
+      const session = await this.matchService.abandonSession(payload.sessionId, client.userId);
+      if (!session) return;
+      const partnerId = session.hostId === client.userId ? session.guestId : session.hostId;
+      this.sendToUser(partnerId, "session:abandoned", {
+        sessionId: session.id,
+        reason: "partner-left",
+      });
     } catch (error: any) {
       this.logger.error("Failed to leave session", error);
     }

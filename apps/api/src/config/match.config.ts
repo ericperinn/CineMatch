@@ -8,4 +8,5 @@ export const matchConfig = {
   BATCH_SIZE: 10,
   MIN_QUEUE_BEFORE_REFETCH: 3,
   INVITE_TTL_MINUTES: 30,         // convites mais antigos que isso somem da home
+  DISCONNECT_GRACE_MS: 60_000,    // tempo pra reconectar antes de abandonar a sessão
 };
