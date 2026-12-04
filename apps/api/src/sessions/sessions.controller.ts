@@ -11,6 +11,12 @@ import { SessionsService } from "./sessions.service";
 export class SessionsController {
   constructor(private readonly sessions: SessionsService) {}
 
+  @Get("invites")
+  @ApiOperation({ summary: "List recent sessions the current user was invited to and has not joined yet" })
+  invites(@CurrentUser() user: AuthenticatedUser) {
+    return this.sessions.listPendingInvites(user.id);
+  }
+
   @Get("history")
   @ApiOperation({ summary: "List completed and abandoned sessions for the current user" })
   history(@CurrentUser() user: AuthenticatedUser) {

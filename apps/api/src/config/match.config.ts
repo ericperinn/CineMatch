@@ -7,4 +7,5 @@ export const matchConfig = {
   DISLIKE_COOLDOWN_DAYS: 15,
   BATCH_SIZE: 10,
   MIN_QUEUE_BEFORE_REFETCH: 3,
+  INVITE_TTL_MINUTES: 30,         // convites mais antigos que isso somem da home
 };
