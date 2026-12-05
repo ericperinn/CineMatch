@@ -17,16 +17,24 @@ const sentEvents = (socket: any) =>
   socket.send.mock.calls.map(([raw]: [string]) => JSON.parse(raw));
 
 describe("MatchGateway disconnect handling", () => {
-  let matchService: { abandonActiveSessionsFor: jest.Mock; abandonSession: jest.Mock };
+  let matchService: Record<string, jest.Mock>;
+  let watchProviders: { region: string; getForMovies: jest.Mock };
   let gateway: MatchGateway;
 
   beforeEach(() => {
     jest.useFakeTimers();
-    matchService = { abandonActiveSessionsFor: jest.fn(), abandonSession: jest.fn() };
+    matchService = {
+      abandonActiveSessionsFor: jest.fn(),
+      abandonSession: jest.fn(),
+      handleSwipe: jest.fn(),
+      joinSession: jest.fn(),
+      getPodium: jest.fn(),
+    };
+    watchProviders = { region: "BR", getForMovies: jest.fn() };
     const jwt = { verify: (token: string) => ({ sub: token }) };
     const config = { get: () => "secret" };
     const push = { sendToUser: jest.fn().mockResolvedValue(undefined) };
-    gateway = new MatchGateway(jwt as any, config as any, matchService as any, push as any);
+    gateway = new MatchGateway(jwt as any, config as any, matchService as any, push as any, watchProviders as any);
   });
 
   afterEach(() => jest.useRealTimers());
@@ -88,5 +96,45 @@ describe("MatchGateway disconnect handling", () => {
       { event: "session:abandoned", data: { sessionId: "s1", reason: "partner-left" } },
     ]);
     expect(guest.send).not.toHaveBeenCalled();
+  });
+
+  it("sends the podium with where-to-watch data to both users", async () => {
+    const host = fakeSocket();
+    const guest = fakeSocket();
+    await connect(gateway, host, "host");
+    await connect(gateway, guest, "guest");
+    const movie = { id: "157336", title: "Interstellar" };
+    const stream = [{ id: 119, name: "Amazon Prime Video", logoPath: "/p.png" }];
+    matchService.handleSwipe.mockResolvedValue({
+      match: true,
+      movie,
+      currentCount: 3,
+      podiumSize: 3,
+      isCompleted: true,
+    });
+    matchService.joinSession.mockResolvedValue({ id: "s1", hostId: "host", guestId: "guest" });
+    matchService.getPodium.mockResolvedValue([movie, { id: "2", title: "Heat" }]);
+    watchProviders.getForMovies.mockResolvedValue(
+      new Map([
+        ["157336", { link: "l", stream, rent: [], buy: [] }],
+        ["2", null],
+      ]),
+    );
+
+    await gateway.handleSwipe(guest, { sessionId: "s1", movieId: "157336", vote: "LIKE" as any });
+
+    const expected = {
+      event: "session:completed",
+      data: {
+        podium: [
+          { ...movie, watchProviders: { link: "l", stream, rent: [], buy: [] } },
+          { id: "2", title: "Heat", watchProviders: null },
+        ],
+        region: "BR",
+        enrichmentFailed: true,
+      },
+    };
+    expect(sentEvents(host)).toContainEqual(expected);
+    expect(sentEvents(guest)).toContainEqual(expected);
   });
 });

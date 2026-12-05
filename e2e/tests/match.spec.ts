@@ -50,7 +50,10 @@ test("two friends like the same films until the podium is full", async ({ browse
 
   for (const page of [ana, bruno]) {
     await expect(page.getByText("You have a podium")).toBeVisible();
+    await expect(page.getByText("Where-to-watch data by JustWatch via TMDB")).toBeVisible();
   }
+  // Every podium film says where to watch it, or that it isn't streaming.
+  await expect(ana.getByRole("link", { name: /^(stream|rent|buy) on / }).first()).toBeVisible();
 });
 
 test("the partner is told when the other user leaves", async ({ browser }) => {

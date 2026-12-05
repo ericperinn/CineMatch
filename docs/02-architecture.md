@@ -13,7 +13,7 @@ graph TD
     %% External APIs
     LB[Letterboxd<br/>RSS + HTML público]
     TMDB[TMDB API<br/>metadados + sinopses]
-    JW[JustWatch API<br/>streaming providers]
+    JW[TMDB watch providers<br/>dados do JustWatch]
 
     %% Backend
     subgraph "NestJS API"
@@ -115,7 +115,7 @@ sequenceDiagram
     actor B as User B
     participant WS as WS Gateway
     participant PG as Postgres+pgvector
-    participant JW as JustWatch
+    participant JW as TMDB (JustWatch)
 
     A->>WS: connect + create session
     B->>WS: connect + join session

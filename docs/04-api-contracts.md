@@ -97,7 +97,7 @@ Cliente conecta em `ws://localhost:3000/match` com query `?token=<jwt>` (Socket.
 | `batch` | `Movie[]` | Próximo lote de candidatos |
 | `swipe:received` | `{ userId, movieId, vote }` | Notifica o outro player de que houve voto (sem revelar resultado) |
 | `match` | `{ movie, currentCount, podiumSize }` | Quando há LIKE mútuo |
-| `session:completed` | `{ podium: Movie[], providers: ProviderInfo[] }` | Pódio fechado (3 matches) |
+| `session:completed` | `{ podium: PodiumMovie[], region, enrichmentFailed }` | Pódio fechado (3 matches), cada filme com onde assistir |
 | `session:abandoned` | `{ reason }` | Outro player saiu / timeout |
 | `error` | `{ code, message }` | Qualquer erro |
 | `pong` | — | Resposta de heartbeat |
@@ -131,8 +131,8 @@ sequenceDiagram
 
     Note over H,G: ... repete até pódio = 3 ...
 
-    WS-->>H: session:completed { podium, providers }
-    WS-->>G: session:completed { podium, providers }
+    WS-->>H: session:completed { podium, region }
+    WS-->>G: session:completed { podium, region }
 ```
 
 ## 4.4. Modelos compartilhados (DTOs)
@@ -167,9 +167,16 @@ type MatchSession = {
   finishedAt: string | null;
 };
 
-type ProviderInfo = {
-  movieId: string;
-  providers: Array<{ name: string; logoUrl: string; deepLink?: string }>;
+type WatchProvider = { id: number; name: string; logoPath: string }; // logo: image.tmdb.org/t/p/w92{logoPath}
+
+type PodiumMovie = Movie & {
+  // null = a consulta falhou; listas vazias = não está disponível na região
+  watchProviders: {
+    link: string | null; // página "onde assistir" do TMDB, que leva a cada serviço
+    stream: WatchProvider[];
+    rent: WatchProvider[];
+    buy: WatchProvider[];
+  } | null;
 };
 ```
 

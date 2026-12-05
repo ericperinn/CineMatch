@@ -29,6 +29,7 @@ import { Button } from '@/components/ui/Button';
 import { theme } from '@/constants/theme';
 import { socketService } from '@/services/socket';
 import { copyToClipboard, heavy, success, tap } from '@/lib/feedback';
+import { JustWatchAttribution, WhereToWatch, type WatchProviders } from '@/components/WhereToWatch';
 
 interface Movie {
   id: string;
@@ -39,6 +40,7 @@ interface Movie {
   // Cosine distance from the "meeting point" of both users' taste vectors.
   // Cold-start uses 1 as a placeholder, so anything >= 0.99 is not a real score.
   distance?: number | null;
+  watchProviders?: WatchProviders | null;
 }
 
 function matchScoreFromDistance(distance: number | null | undefined): number | null {
@@ -224,6 +226,7 @@ export default function SessionScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.podiumMovieTitle} numberOfLines={2}>{movie.title}</Text>
                 {movie.year ? <Text style={styles.podiumMovieYear}>{movie.year}</Text> : null}
+                <WhereToWatch providers={movie.watchProviders} />
               </View>
               <TouchableOpacity
                 hitSlop={12}
@@ -235,10 +238,12 @@ export default function SessionScreen() {
             </View>
           ))}
 
+          <JustWatchAttribution />
+
           <Button
             label="Back to home"
             onPress={() => router.replace('/(tabs)/home')}
-            style={{ marginTop: theme.spacing.xl }}
+            style={{ marginTop: theme.spacing.lg }}
             leftIcon={<Ionicons name="arrow-back" size={18} color={theme.colors.primaryDark} />}
           />
         </ScrollView>

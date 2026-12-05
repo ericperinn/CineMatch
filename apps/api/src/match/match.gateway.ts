@@ -14,6 +14,7 @@ import { SessionMode, VoteType } from "@prisma/client";
 import { Server, WebSocket } from "ws";
 import { MatchService } from "./match.service";
 import { PushService, PushType } from "../push/push.service";
+import { WatchProvidersService } from "../watch-providers/watch-providers.service";
 import { matchConfig } from "../config/match.config";
 
 interface AuthenticatedWebSocket extends WebSocket {
@@ -34,6 +35,7 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly configService: ConfigService,
     private readonly matchService: MatchService,
     private readonly push: PushService,
+    private readonly watchProviders: WatchProvidersService,
   ) {}
 
   // Fire-and-forget push helper — never bubble errors into the WS handler.
@@ -118,6 +120,16 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } catch (error) {
       this.logger.error(`Failed to abandon sessions of ${userId}`, error);
     }
+  }
+
+  private async buildCompletedPayload(sessionId: string) {
+    const podium = await this.matchService.getPodium(sessionId);
+    const providers = await this.watchProviders.getForMovies(podium.map((movie) => movie.id));
+    return {
+      podium: podium.map((movie) => ({ ...movie, watchProviders: providers.get(movie.id) ?? null })),
+      region: this.watchProviders.region,
+      enrichmentFailed: [...providers.values()].some((value) => value === null),
+    };
   }
 
   private sendToUser(userId: string, event: string, data: any) {
@@ -242,11 +254,12 @@ export class MatchGateway implements OnGatewayConnection, OnGatewayDisconnect {
         this.tryPush(session.guestId, matchTitle, matchBody, "match", matchData);
 
         if (result.isCompleted) {
-          const podium = await this.matchService.getPodium(session.id);
-          this.sendToSession(session.hostId, session.guestId, "session:completed", {
-            podium,
-            providers: [], // Phase 7 will integrate JustWatch
-          });
+          this.sendToSession(
+            session.hostId,
+            session.guestId,
+            "session:completed",
+            await this.buildCompletedPayload(session.id),
+          );
         }
       }
     } catch (error: any) {
