@@ -45,7 +45,7 @@
 - [x] E2E Playwright com dois navegadores (pódio + parceiro saindo)
 
 ## Fase 7 — JustWatch + Premium gating
-- [ ] Integração JustWatch e enriquecimento do pódio com providers
+- [x] Onde assistir no pódio (TMDB watch providers, dados do JustWatch)
 - [ ] Free tier limit em `session:create` e histórico truncado
 
 ## Fase 8 — Polimento pré-launch

@@ -37,21 +37,23 @@ Quando um usuário dá DISLIKE em um filme, ele entra em "cooldown" por `DISLIKE
 - Dois usuários, A dá dislike num filme X, B dá like em sessão posterior: o filme X **continua excluído** das sessões de A, mas pode aparecer em sessões de B com outro parceiro.
 - A spec original sugere "soft delete" — usamos a tabela `DislikeCooldown` em vez de coluna no Swipe pra deixar a regra explícita e fácil de tunar.
 
-## 7.3. JustWatch — somente no pódio
+## 7.3. Onde assistir — somente no pódio
 
 ### Regra
-A consulta à API JustWatch (pra obter em quais plataformas cada filme está disponível) é feita **apenas quando o pódio fecha**, não durante o swipe.
+A consulta de onde assistir (em quais plataformas cada filme está disponível) é feita **apenas quando o pódio fecha**, não durante o swipe.
+
+Fonte: endpoint `/movie/{id}/watch/providers` do TMDB, que redistribui os dados do JustWatch. O JustWatch não tem API pública (só parcerias), e os termos do TMDB exigem creditar o JustWatch onde os dados aparecem — o pódio mostra "Where-to-watch data by JustWatch via TMDB".
 
 ### Por que
-- Custo: JustWatch API tem rate limits. Consultar pra cada filme exibido (10 por batch, dezenas por sessão) explode rapidamente.
+- Custo: a API tem rate limits. Consultar pra cada filme exibido (10 por batch, dezenas por sessão) explode rapidamente.
 - UX: revela o "onde assistir" só no momento da decisão final — funciona como recompensa.
 - Premium gating natural: filtrar por provider *antes* do swipe vira feature paga (ver §7.4).
 
 ### Implementação
-- Ao detectar o 3º match, gateway WS dispara `enrichPodiumWithProviders(podium)`.
-- Função faz 3 chamadas paralelas à JustWatch (uma por filme).
-- Resultado é mergeado no payload `session:completed`.
-- Falha de JustWatch não bloqueia o pódio — emite com `providers: []` e flag `enrichmentFailed: true`.
+- Ao detectar o 3º match, o gateway chama `WatchProvidersService.getForMovies` (`apps/api/src/watch-providers/`).
+- 3 chamadas paralelas ao TMDB (uma por filme), com timeout e cache em memória (`watch-providers.config.ts`).
+- Região via `WATCH_REGION` (padrão `BR`). Canais de add-on e planos com anúncio ("HBO Max Amazon Channel", "Prime Video with Ads") são filtrados.
+- Cada filme do pódio vem com `watchProviders` no payload `session:completed`. Falha não bloqueia o pódio: o filme vem com `watchProviders: null` e o payload com `enrichmentFailed: true`.
 
 ## 7.4. Premium gating
 
@@ -134,4 +136,4 @@ Cada uma dessas constantes tem que sobrescrever via env var. Helper utilitário 
 - **Por que não pódio variável (3, 5, 7)?** Adicionar opção é UX adicional sem dado pra justificar. Travar em 3 no MVP e validar.
 - **Por que não fechar a sessão no 1º match com opção de "continuar"?** Confunde o loop. Pódio fixo é mais claro.
 - **Por que não cooldown configurável por usuário?** Premature optimization. Constante global resolve 95% dos casos.
-- **Por que não usar TMDB pra streaming providers em vez de JustWatch?** TMDB tem providers mas dados são incompletos e desatualizados em vários países. JustWatch é o padrão da indústria.
+- **Por que TMDB e não a API do JustWatch direto?** O JustWatch não tem API pública; o TMDB repassa os dados dele de graça com a chave que o projeto já usa. Se um dia houver parceria com o JustWatch (deep links por serviço), troca só o `WatchProvidersService`.

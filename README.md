@@ -21,6 +21,7 @@
 2. **Every user becomes a vector.** Their Letterboxd favorites and recent high-rated diary entries are averaged, favorites weighted higher and only the most recent diary entries counted.
 3. **The session looks between the two.** The midpoint of both taste vectors drives a cosine kNN query (`embedding <=> midpoint`). Movies already swiped, disliked recently (15-day cooldown) or already watched are filtered out.
 4. **Swipes go over WebSocket.** When both like the same film it's a match; three matches complete the podium for both phones in real time.
+5. **The podium says where to watch.** Each film shows the streaming services carrying it in your country (TMDB watch providers, data by JustWatch), with a tap through to the service.
 
 With Ana (sci-fi favorites) and Bruno (drama favorites), the podium lands on *Interstellar*, *Inception* and *The Matrix* — the films that sit between them.
 
